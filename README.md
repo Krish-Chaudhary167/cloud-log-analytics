@@ -5,20 +5,19 @@ A cloud computing system that collects, stores, processes and analyzes applicati
 
 ## Dashboard
 
-The dashboard after processing the first 5,000 log lines:
+The live Flask + Chart.js dashboard visualizes the aggregated MongoDB metrics with interactive controls:
 
-Dashboard with 5,000 requests
-<img width="1917" height="1022" alt="image" src="https://github.com/user-attachments/assets/563121f2-b327-4a31-9e89-bde0452a6ba7" />
-
-
-After sending 5,000 fresh logs through the REST API and re-running the pipeline, the totals double to 10,000 with no manual changes:
-
-Dashboard with 10,000 requests
-<img width="1862" height="976" alt="image" src="https://github.com/user-attachments/assets/4c28df67-156e-4832-8c0f-cbeac300bd9f" />
-
+- **5 KPI summary cards** with contextual details (daily request average, top endpoint share, peak error hour, error-rate health status badge, Peak/Avg/Min DAU, and total failed login attempts)
+- **Requests per endpoint** horizontal bar chart showing funnel distribution and traffic share percentages
+- **Daily active users (DAU)** bar chart with day-of-week labels, weekend/peak shading, and a 7-day average reference line
+- **Hourly traffic & errors** trend chart with **Traffic vs Errors**, **Errors only**, and **Error rate (%)** view toggles plus a per-day filter dropdown
+- **Error rate by hour of day (%)** bar chart highlighting the 2–4 PM spike by severity threshold
+- **Security anomalies** table showing attacker IPs (`>= 20` HTTP `401` attempts), proportional attempt bars, share of failed logins, and `Critical` / `High` / `Medium` severity badges
+- **Refresh** and **Auto-refresh (30s)** header controls
 
 <!--
-More screenshots you can add to the docs/ folder and uncomment:
+Optional screenshots you can add to the docs/ folder and uncomment:
+![Dashboard](docs/dashboard.png)
 ![S3 bucket](docs/01-s3-bucket.png)
 ![Hadoop daemons (jps)](docs/02-jps-hadoop.png)
 ![MapReduce job](docs/04-mapreduce-job.png)
@@ -60,11 +59,13 @@ timestamp,user_id,ip,endpoint,method,status,response_time_ms
 2026-11-25 14:32:10,user12,192.168.1.34,/cart,GET,200,123
 ```
 
-The generator plants patterns that the analytics must find:
+The generator plants realistic traffic patterns and anomalies across 7 full calendar days:
 
-- 50 users and 8 endpoints over 7 days
-- An error spike between 2 PM and 4 PM
-- 3 attacker IPs repeatedly failing `/login` with status 401
+- **400 registered users** with mapped IPs, weekday/weekend active cohorts, and Zipf-weighted request frequencies so Daily Active Users fluctuates naturally
+- **8 endpoints** weighted like a real web funnel (`/home` and `/products` highest, `/checkout` lowest)
+- **Diurnal hourly traffic curve** (low overnight volume, busy daytime and evening hours)
+- **Error spike between 2 PM and 4 PM** (plus an occasional incident spike)
+- **4 attacker IPs** with distinct brute-force intensities repeatedly failing `/login` with status `401`
 
 ## MapReduce jobs
 
@@ -79,16 +80,16 @@ Each job is a Python mapper and reducer run with Hadoop Streaming.
 
 ## Results
 
-From the second run (10,000 log lines):
+From a 10,000-request run across 7 days on EC2:
 
 | Metric | Value |
 |---|---|
-| Total requests | 10,000 |
-| Total errors (4xx/5xx) | 1,020 (10.2%) |
-| Peak daily active users | 50 |
-| Suspicious IPs detected | 3 |
+| Total requests | 10,000 (~1,429/day avg, top endpoint `/home` at 23.3%) |
+| Total errors (4xx/5xx) | 935 (9.35%, peak 32 errors at 14:00) |
+| Daily active users | Peak 204 / Avg 180.7 / Min 141 |
+| Suspicious IPs detected | 4 (364 failed login attempts) |
 
-The error-rate-by-hour chart shows the planted 2 to 4 PM spike, and the anomaly table lists exactly the 3 attacker IPs.
+The DAU chart reflects natural weekday peaks and weekend dips against the 7-day average, the hour-of-day chart highlights the planted 2 to 4 PM error spike, and the anomaly table ranks all 4 attacker IPs by severity.
 
 ## Project structure
 
