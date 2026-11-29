@@ -6,150 +6,703 @@
 <title>Cloud Log Analytics Dashboard</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
-  :root { --bg:#f4f6fa; --card:#ffffff; --text:#1b2430; --muted:#667085; --border:#e3e8ef; --accent:#2563eb; --danger:#dc2626; color-scheme: light; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#0f1520; --card:#182131; --text:#e6ebf2; --muted:#9aa7b8; --border:#263247; --accent:#60a5fa; --danger:#f87171; color-scheme: dark; }
+  :root {
+    --bg: #efe7d9;
+    --card: #f9f5ec;
+    --card-hover: #fcf9f2;
+    --text: #3a2f25;
+    --muted: #857666;
+    --border: #d9ccb5;
+    --accent: #6b7b52;
+    --accent-dark: #4e5c39;
+    --accent-soft: #9ca886;
+    --warn: #c47a2c;
+    --danger: #a8432f;
+    --neutral-bar: #b8aa93;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    color-scheme: light;
   }
   * { box-sizing: border-box; }
-  body { margin:0; padding:24px; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  h1 { margin:0 0 4px; font-size:24px; }
-  .sub { color:var(--muted); font-size:14px; margin-bottom:20px; }
-  .grid { display:grid; gap:16px; }
-  .kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom:16px; }
-  .two { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-bottom:16px; }
-  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
-  .kpi .label { color:var(--muted); font-size:13px; }
-  .kpi .value { font-size:28px; font-weight:700; margin-top:4px; }
-  .kpi .value.bad { color:var(--danger); }
-  .card h2 { margin:0 0 12px; font-size:15px; }
-  .chart { position:relative; height:280px; }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--border); }
-  th { color:var(--muted); font-weight:600; }
-  .badge { background:var(--danger); color:#fff; border-radius:999px; padding:2px 10px; font-size:12px; }
-  #status { color:var(--danger); margin-bottom:12px; }
-  footer { color:var(--muted); font-size:12px; margin-top:8px; }
+  body {
+    margin: 0;
+    padding: 28px 24px 36px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  h1 { margin: 0 0 4px; font-family: var(--serif); font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .btn, select {
+    appearance: none;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .btn:hover, select:hover { background: var(--card-hover); border-color: var(--muted); }
+  .btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fbf6ec;
+  }
+  .btn:disabled { opacity: 0.6; cursor: wait; }
+  .segmented {
+    display: inline-flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .segmented .btn {
+    border: none;
+    background: transparent;
+    padding: 5px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+  .segmented .btn.active {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(58, 47, 37, 0.12);
+  }
+  .grid { display: grid; gap: 16px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 16px; }
+  .two { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); margin-bottom: 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    transition: background 0.15s ease;
+  }
+  .kpi .label { color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+  .kpi .value {
+    font-family: var(--serif);
+    font-size: 34px;
+    font-weight: 600;
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi .value.bad { color: var(--danger); }
+  .kpi .value.good { color: var(--accent-dark); }
+  .kpi .value.warn { color: var(--warn); }
+  .kpi .meta { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .card h2 { margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600; }
+  .card-note { color: var(--muted); font-size: 12px; }
+  .chart { position: relative; height: 280px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; }
+  tr:last-child td { border-bottom: none; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  .bar-cell { display: flex; align-items: center; gap: 8px; }
+  .mini-track { flex: 1; max-width: 90px; height: 6px; background: var(--bg); border-radius: 999px; overflow: hidden; }
+  .mini-fill { height: 100%; background: var(--danger); border-radius: 999px; }
+  .badge {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .badge.critical { background: var(--danger); color: #fbf6ec; }
+  .badge.high { background: #d97736; color: #fbf6ec; }
+  .badge.medium { background: #e6d7bd; color: var(--text); }
+  .pill {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+  .pill.good { background: #dfe6d3; color: var(--accent-dark); }
+  .pill.warn { background: #f1dfbf; color: #8c5214; }
+  .pill.bad { background: #f0d4ce; color: var(--danger); }
+  .empty { color: var(--muted); font-size: 14px; padding: 24px 0; text-align: center; }
+  #status { color: var(--danger); margin-bottom: 12px; font-size: 14px; }
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 14px;
+  }
+  @media (max-width: 600px) {
+    body { padding: 16px; }
+    h1 { font-size: 24px; }
+  }
 </style>
 </head>
 <body>
-  <h1>Cloud Log Analytics Dashboard</h1>
-  <div class="sub">Logs processed with Hadoop MapReduce, stored in MongoDB</div>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h1>Cloud Log Analytics Dashboard</h1>
+      <div class="sub">Logs processed with Hadoop MapReduce, stored in MongoDB</div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="btn-refresh" type="button">Refresh</button>
+      <button class="btn" id="btn-auto" type="button" aria-pressed="false">Auto-refresh: Off</button>
+    </div>
+  </div>
   <div id="status"></div>
 
   <div class="grid kpis">
-    <div class="card kpi"><div class="label">Total requests</div><div class="value" id="k-total">-</div></div>
-    <div class="card kpi"><div class="label">Total errors (4xx/5xx)</div><div class="value bad" id="k-errors">-</div></div>
-    <div class="card kpi"><div class="label">Error rate</div><div class="value" id="k-rate">-</div></div>
-    <div class="card kpi"><div class="label">Peak daily active users</div><div class="value" id="k-users">-</div></div>
-    <div class="card kpi"><div class="label">Suspicious IPs</div><div class="value bad" id="k-ips">-</div></div>
+    <div class="card kpi">
+      <div class="label"><span>Total requests</span></div>
+      <div class="value" id="k-total">-</div>
+      <div class="meta" id="m-total"></div>
+    </div>
+    <div class="card kpi">
+      <div class="label"><span>Total errors (4xx/5xx)</span></div>
+      <div class="value bad" id="k-errors">-</div>
+      <div class="meta" id="m-errors"></div>
+    </div>
+    <div class="card kpi">
+      <div class="label"><span>Error rate</span><span id="p-rate"></span></div>
+      <div class="value" id="k-rate">-</div>
+      <div class="meta" id="m-rate"></div>
+    </div>
+    <div class="card kpi">
+      <div class="label"><span>Peak daily active users</span></div>
+      <div class="value" id="k-users">-</div>
+      <div class="meta" id="m-users"></div>
+    </div>
+    <div class="card kpi">
+      <div class="label"><span>Suspicious IPs</span></div>
+      <div class="value bad" id="k-ips">-</div>
+      <div class="meta" id="m-ips"></div>
+    </div>
   </div>
 
   <div class="grid two">
-    <div class="card"><h2>Requests per endpoint</h2><div class="chart"><canvas id="c-endpoints"></canvas></div></div>
-    <div class="card"><h2>Daily active users</h2><div class="chart"><canvas id="c-dau"></canvas></div></div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Requests per endpoint</h2>
+        <span class="card-note" id="n-endpoints"></span>
+      </div>
+      <div class="chart"><canvas id="c-endpoints"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Daily active users</h2>
+        <span class="card-note" id="n-dau"></span>
+      </div>
+      <div class="chart"><canvas id="c-dau"></canvas></div>
+    </div>
   </div>
 
   <div class="card" style="margin-bottom:16px">
-    <h2>Errors per hour (trend)</h2>
+    <div class="card-head">
+      <div>
+        <h2 id="trend-title">Hourly traffic &amp; errors</h2>
+      </div>
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="Trend metric">
+          <button class="btn active" data-mode="traffic" type="button">Traffic vs Errors</button>
+          <button class="btn" data-mode="errors" type="button">Errors only</button>
+          <button class="btn" data-mode="rate" type="button">Error rate (%)</button>
+        </div>
+        <select id="day-filter" aria-label="Filter trend by date">
+          <option value="all">All days</option>
+        </select>
+      </div>
+    </div>
     <div class="chart"><canvas id="c-trend"></canvas></div>
   </div>
 
   <div class="grid two">
-    <div class="card"><h2>Error rate by hour of day (%)</h2><div class="chart"><canvas id="c-hod"></canvas></div></div>
     <div class="card">
-      <h2>Security anomalies: IPs with many failed logins</h2>
+      <div class="card-head">
+        <h2>Error rate by hour of day (%)</h2>
+        <span class="card-note">Aggregated across all days</span>
+      </div>
+      <div class="chart"><canvas id="c-hod"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Security anomalies: IPs with many failed logins</h2>
+        <span class="card-note">HTTP 401 threshold &ge; 20</span>
+      </div>
       <table>
-        <thead><tr><th>IP address</th><th>Failed attempts</th><th>Status</th></tr></thead>
+        <thead>
+          <tr><th>IP address</th><th>Failed attempts</th><th>Share</th><th>Severity</th></tr>
+        </thead>
         <tbody id="anomalies"></tbody>
       </table>
     </div>
   </div>
 
-  <footer id="footer"></footer>
+  <footer>
+    <span id="footer-run"></span>
+    <span id="footer-refresh"></span>
+  </footer>
+</div>
 
 <script>
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const fmt = n => Number(n).toLocaleString();
+  const charts = {};
+  let latestData = null;
+  let trendMode = 'traffic';
+  let selectedDay = 'all';
+  let autoTimer = null;
 
-  async function main() {
-    let d;
-    try {
-      const r = await fetch('/analytics');
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      d = await r.json();
-    } catch (e) {
-      document.getElementById('status').textContent = 'Could not load data: ' + e.message;
-      return;
-    }
+  function makeChart(id, config) {
+    if (charts[id]) charts[id].destroy();
+    charts[id] = new Chart(document.getElementById(id), config);
+    return charts[id];
+  }
 
-    Chart.defaults.color = css('--muted');
-    Chart.defaults.borderColor = css('--border');
+  function weekdayLabel(dateStr) {
+    const dt = new Date(dateStr + 'T00:00:00');
+    return isNaN(dt) ? '' : dt.toLocaleDateString('en-US', { weekday: 'short' });
+  }
+
+  function renderTrend() {
+    if (!latestData) return;
     const accent = css('--accent');
     const danger = css('--danger');
-    const common = { maintainAspectRatio: false, plugins: { legend: { display: false } } };
+    const muted = css('--muted');
+    const rows = selectedDay === 'all'
+      ? latestData.hourly
+      : latestData.hourly.filter(h => h.hour.startsWith(selectedDay));
 
-    const s = d.summary;
-    document.getElementById('k-total').textContent = fmt(s.total_requests);
-    document.getElementById('k-errors').textContent = fmt(s.total_errors);
-    document.getElementById('k-rate').textContent = s.error_rate + '%';
-    document.getElementById('k-users').textContent = fmt(s.peak_daily_users);
-    document.getElementById('k-ips').textContent = fmt(s.suspicious_ips);
+    const labels = rows.map(h => selectedDay === 'all' ? h.hour : h.hour.slice(11) + ':00');
+    let datasets;
+    let scales = {
+      x: { ticks: { maxTicksLimit: selectedDay === 'all' ? 14 : 24 } },
+      y: { beginAtZero: true, ticks: { precision: 0 } }
+    };
 
-    new Chart(document.getElementById('c-endpoints'), {
-      type: 'bar',
-      data: { labels: d.endpoints.map(e => e.endpoint),
-              datasets: [{ data: d.endpoints.map(e => e.count), backgroundColor: accent }] },
-      options: { ...common, indexAxis: 'y' }
-    });
+    if (trendMode === 'traffic') {
+      datasets = [
+        {
+          label: 'Total requests',
+          data: rows.map(h => h.total),
+          borderColor: accent,
+          backgroundColor: 'rgba(107, 123, 82, 0.14)',
+          fill: true,
+          pointRadius: rows.length > 48 ? 0 : 2,
+          pointHoverRadius: 4,
+          tension: 0.25,
+          yAxisID: 'y'
+        },
+        {
+          label: 'Errors (4xx/5xx)',
+          data: rows.map(h => h.errors),
+          borderColor: danger,
+          backgroundColor: 'rgba(168, 67, 47, 0.12)',
+          fill: true,
+          pointRadius: rows.length > 48 ? 0 : 2,
+          pointHoverRadius: 4,
+          tension: 0.25,
+          yAxisID: 'y'
+        }
+      ];
+    } else if (trendMode === 'errors') {
+      datasets = [{
+        label: 'Errors (4xx/5xx)',
+        data: rows.map(h => h.errors),
+        borderColor: danger,
+        backgroundColor: 'rgba(168, 67, 47, 0.14)',
+        fill: true,
+        pointRadius: rows.length > 48 ? 1 : 2.5,
+        pointHoverRadius: 4,
+        tension: 0.25
+      }];
+    } else {
+      datasets = [{
+        label: 'Error rate (%)',
+        data: rows.map(h => h.total ? +((h.errors / h.total) * 100).toFixed(2) : 0),
+        borderColor: danger,
+        backgroundColor: 'rgba(168, 67, 47, 0.14)',
+        fill: true,
+        pointRadius: rows.length > 48 ? 1 : 2.5,
+        pointHoverRadius: 4,
+        tension: 0.25
+      }];
+      scales.y = {
+        beginAtZero: true,
+        ticks: { callback: v => v + '%' }
+      };
+    }
 
-    new Chart(document.getElementById('c-dau'), {
-      type: 'bar',
-      data: { labels: d.daily.map(x => x.date),
-              datasets: [{ data: d.daily.map(x => x.users), backgroundColor: accent }] },
-      options: common
-    });
-
-    new Chart(document.getElementById('c-trend'), {
+    makeChart('c-trend', {
       type: 'line',
-      data: { labels: d.hourly.map(h => h.hour),
-              datasets: [{ label: 'Errors', data: d.hourly.map(h => h.errors),
-                           borderColor: danger, backgroundColor: danger, pointRadius: 1, tension: 0.25 }] },
-      options: { ...common, scales: { x: { ticks: { maxTicksLimit: 12 } } } }
+      data: { labels, datasets },
+      options: {
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: trendMode === 'traffic', labels: { color: muted, boxWidth: 12 } },
+          tooltip: {
+            callbacks: {
+              afterBody: items => {
+                const idx = items[0]?.dataIndex;
+                const row = rows[idx];
+                if (!row) return '';
+                const pct = row.total ? ((row.errors / row.total) * 100).toFixed(1) : '0.0';
+                return `Requests: ${fmt(row.total)} | Errors: ${fmt(row.errors)} (${pct}%)`;
+              }
+            }
+          }
+        },
+        scales
+      }
     });
+  }
 
-    // Combine all days into 24 hour-of-day buckets to show the daily error pattern
-    const total = Array(24).fill(0), errs = Array(24).fill(0);
-    d.hourly.forEach(h => {
-      const hr = parseInt(h.hour.slice(11, 13), 10);
-      total[hr] += h.total;
-      errs[hr] += h.errors;
-    });
-    new Chart(document.getElementById('c-hod'), {
+  function renderDashboard(d) {
+    latestData = d;
+    Chart.defaults.color = css('--muted');
+    Chart.defaults.borderColor = css('--border');
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    const accent = css('--accent');
+    const accentDark = css('--accent-dark');
+    const accentSoft = css('--accent-soft');
+    const danger = css('--danger');
+    const warn = css('--warn');
+    const neutralBar = css('--neutral-bar');
+    const muted = css('--muted');
+
+    const s = d.summary || {};
+    const totalReq = s.total_requests || 0;
+    const totalErr = s.total_errors || 0;
+    const daysCount = (d.daily || []).length;
+    const avgReqDay = s.avg_daily_requests ?? (daysCount ? Math.round(totalReq / daysCount) : 0);
+    const topEp = d.endpoints?.[0];
+    const topShare = s.top_endpoint_share ?? (topEp && totalReq ? +((topEp.count / totalReq) * 100).toFixed(1) : 0);
+
+    document.getElementById('k-total').textContent = fmt(totalReq);
+    document.getElementById('m-total').textContent = daysCount
+      ? `~${fmt(avgReqDay)}/day avg${topEp ? ` • Top: ${topEp.endpoint} (${topShare}%)` : ''}`
+      : '';
+
+    const peakErr = s.peak_error_hour || d.hourly?.reduce((best, h) => (!best || h.errors > best.errors ? h : best), null);
+    document.getElementById('k-errors').textContent = fmt(totalErr);
+    document.getElementById('m-errors').textContent = peakErr
+      ? `Peak: ${peakErr.hour}:00 (${fmt(peakErr.errors)} errs)`
+      : '';
+
+    const rate = Number(s.error_rate || 0);
+    const rateEl = document.getElementById('k-rate');
+    const pillEl = document.getElementById('p-rate');
+    rateEl.textContent = rate + '%';
+    rateEl.className = 'value ' + (rate > 10 ? 'bad' : rate >= 5 ? 'warn' : 'good');
+    pillEl.className = 'pill ' + (rate > 10 ? 'bad' : rate >= 5 ? 'warn' : 'good');
+    pillEl.textContent = rate > 10 ? 'High' : rate >= 5 ? 'Elevated' : 'Healthy';
+    document.getElementById('m-rate').textContent = `${fmt(totalReq - totalErr)} successful (2xx) requests`;
+
+    const dauVals = (d.daily || []).map(x => x.users);
+    const peakDau = s.peak_daily_users ?? (dauVals.length ? Math.max(...dauVals) : 0);
+    const minDau = s.min_daily_users ?? (dauVals.length ? Math.min(...dauVals) : 0);
+    const avgDau = s.avg_daily_users ?? (dauVals.length ? +(dauVals.reduce((a, b) => a + b, 0) / dauVals.length).toFixed(1) : 0);
+    document.getElementById('k-users').textContent = fmt(peakDau);
+    document.getElementById('m-users').textContent = dauVals.length
+      ? `Avg ${fmt(avgDau)}/day • Min ${fmt(minDau)}`
+      : '';
+
+    const totalFailed = s.total_failed_logins ?? (d.anomalies || []).reduce((sum, a) => sum + a.failed_attempts, 0);
+    document.getElementById('k-ips').textContent = fmt(s.suspicious_ips ?? (d.anomalies || []).length);
+    document.getElementById('m-ips').textContent = `${fmt(totalFailed)} failed login attempts`;
+
+    // Requests per endpoint
+    document.getElementById('n-endpoints').textContent = `${(d.endpoints || []).length} endpoints`;
+    makeChart('c-endpoints', {
       type: 'bar',
-      data: { labels: total.map((_, i) => String(i).padStart(2, '0') + ':00'),
-              datasets: [{ data: total.map((t, i) => t ? +(errs[i] / t * 100).toFixed(1) : 0),
-                           backgroundColor: danger }] },
-      options: { ...common, scales: { x: { ticks: { maxTicksLimit: 12 } } } }
+      data: {
+        labels: (d.endpoints || []).map(e => e.endpoint),
+        datasets: [{
+          data: (d.endpoints || []).map(e => e.count),
+          backgroundColor: (d.endpoints || []).map((_, i) => i === 0 ? accentDark : accent),
+          borderRadius: 4
+        }]
+      },
+      options: {
+        maintainAspectRatio: false,
+        indexAxis: 'y',
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => {
+                const v = ctx.parsed.x;
+                const pct = totalReq ? ((v / totalReq) * 100).toFixed(1) : '0.0';
+                return ` ${fmt(v)} requests (${pct}%)`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: { beginAtZero: true, ticks: { callback: v => fmt(v) } }
+        }
+      }
     });
 
+    // Daily active users with average line & weekend/peak shading
+    const dauLabels = (d.daily || []).map(x => {
+      const wd = weekdayLabel(x.date);
+      return wd ? `${x.date.slice(5)} (${wd})` : x.date;
+    });
+    const dauColors = (d.daily || []).map(x => {
+      if (x.users === peakDau && peakDau > minDau) return accentDark;
+      const wd = weekdayLabel(x.date);
+      return (wd === 'Sat' || wd === 'Sun') ? accentSoft : accent;
+    });
+    document.getElementById('n-dau').textContent = dauVals.length
+      ? `${dauVals.length}-day avg: ${fmt(avgDau)}`
+      : '';
+    makeChart('c-dau', {
+      type: 'bar',
+      data: {
+        labels: dauLabels,
+        datasets: [
+          {
+            type: 'bar',
+            label: 'Daily active users',
+            data: dauVals,
+            backgroundColor: dauColors,
+            borderRadius: 4,
+            order: 2
+          },
+          {
+            type: 'line',
+            label: `Avg (${fmt(avgDau)})`,
+            data: dauVals.map(() => avgDau),
+            borderColor: muted,
+            borderDash: [5, 4],
+            borderWidth: 1.5,
+            pointRadius: 0,
+            fill: false,
+            order: 1
+          }
+        ]
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: true, labels: { color: muted, boxWidth: 12 } },
+          tooltip: {
+            callbacks: {
+              title: items => {
+                const idx = items[0]?.dataIndex;
+                const row = d.daily?.[idx];
+                return row ? `${row.date} (${weekdayLabel(row.date)})` : '';
+              },
+              label: ctx => {
+                if (ctx.dataset.type === 'line') return ` Average: ${fmt(avgDau)} users`;
+                const v = ctx.parsed.y;
+                const diff = avgDau ? (((v - avgDau) / avgDau) * 100).toFixed(0) : 0;
+                const sign = diff > 0 ? '+' : '';
+                return ` Active users: ${fmt(v)} (${sign}${diff}% vs avg)`;
+              }
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            suggestedMax: peakDau ? Math.ceil(peakDau * 1.15) : 10,
+            ticks: { precision: 0 }
+          }
+        }
+      }
+    });
+
+    // Populate day filter for trend chart while preserving current selection if still valid
+    const select = document.getElementById('day-filter');
+    const prevDay = selectedDay;
+    select.innerHTML = '<option value="all">All days</option>';
+    (d.daily || []).forEach(x => {
+      const opt = document.createElement('option');
+      opt.value = x.date;
+      opt.textContent = `${x.date} (${weekdayLabel(x.date)})`;
+      select.appendChild(opt);
+    });
+    if ([...select.options].some(o => o.value === prevDay)) {
+      select.value = prevDay;
+    } else {
+      selectedDay = 'all';
+      select.value = 'all';
+    }
+    renderTrend();
+
+    // Hour-of-day error rate (%)
+    const total = Array(24).fill(0), errs = Array(24).fill(0);
+    (d.hourly || []).forEach(h => {
+      const hr = parseInt(h.hour.slice(11, 13), 10);
+      if (!isNaN(hr) && hr >= 0 && hr < 24) {
+        total[hr] += h.total;
+        errs[hr] += h.errors;
+      }
+    });
+    const hodRates = total.map((t, i) => t ? +(errs[i] / t * 100).toFixed(1) : 0);
+    makeChart('c-hod', {
+      type: 'bar',
+      data: {
+        labels: total.map((_, i) => String(i).padStart(2, '0') + ':00'),
+        datasets: [{
+          data: hodRates,
+          backgroundColor: hodRates.map(v => v >= 15 ? danger : v >= 8 ? warn : neutralBar),
+          borderRadius: 3
+        }]
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => {
+                const i = ctx.dataIndex;
+                return ` ${ctx.parsed.y}% (${fmt(errs[i])} errors / ${fmt(total[i])} reqs)`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { maxTicksLimit: 12 } },
+          y: { beginAtZero: true, ticks: { callback: v => v + '%' } }
+        }
+      }
+    });
+
+    // Security anomalies table
     const tbody = document.getElementById('anomalies');
-    d.anomalies.forEach(a => {
+    tbody.innerHTML = '';
+    const anomalies = d.anomalies || [];
+    if (!anomalies.length) {
       const tr = document.createElement('tr');
-      [a.ip, a.failed_attempts].forEach(v => {
-        const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
-      });
       const td = document.createElement('td');
-      const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'Suspicious';
-      td.appendChild(b); tr.appendChild(td);
+      td.colSpan = 4;
+      td.className = 'empty';
+      td.textContent = 'No suspicious IPs detected above threshold.';
+      tr.appendChild(td);
       tbody.appendChild(tr);
-    });
+    } else {
+      const maxAttempts = Math.max(...anomalies.map(a => a.failed_attempts), 1);
+      anomalies.forEach(a => {
+        const tr = document.createElement('tr');
 
-    if (d.last_run) {
-      document.getElementById('footer').textContent =
-        'Last MapReduce results loaded: ' + new Date(d.last_run).toLocaleString();
+        const ipTd = document.createElement('td');
+        ipTd.className = 'mono';
+        ipTd.textContent = a.ip;
+        tr.appendChild(ipTd);
+
+        const countTd = document.createElement('td');
+        const barWrap = document.createElement('div');
+        barWrap.className = 'bar-cell';
+        const num = document.createElement('span');
+        num.textContent = fmt(a.failed_attempts);
+        const track = document.createElement('div');
+        track.className = 'mini-track';
+        const fill = document.createElement('div');
+        fill.className = 'mini-fill';
+        fill.style.width = Math.round((a.failed_attempts / maxAttempts) * 100) + '%';
+        track.appendChild(fill);
+        barWrap.append(num, track);
+        countTd.appendChild(barWrap);
+        tr.appendChild(countTd);
+
+        const shareTd = document.createElement('td');
+        const sharePct = totalFailed ? ((a.failed_attempts / totalFailed) * 100).toFixed(1) + '%' : '0%';
+        shareTd.textContent = sharePct;
+        tr.appendChild(shareTd);
+
+        const sevTd = document.createElement('td');
+        const badge = document.createElement('span');
+        const sev = a.failed_attempts >= 150 ? 'critical' : a.failed_attempts >= 80 ? 'high' : 'medium';
+        badge.className = 'badge ' + sev;
+        badge.textContent = sev.charAt(0).toUpperCase() + sev.slice(1);
+        sevTd.appendChild(badge);
+        tr.appendChild(sevTd);
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('footer-run').textContent = d.last_run
+      ? 'Last MapReduce results loaded: ' + new Date(d.last_run).toLocaleString()
+      : 'No pipeline run timestamp recorded yet';
+    document.getElementById('footer-refresh').textContent =
+      'Dashboard synced: ' + new Date().toLocaleTimeString();
+  }
+
+  async function loadAnalytics() {
+    const btn = document.getElementById('btn-refresh');
+    const status = document.getElementById('status');
+    btn.disabled = true;
+    try {
+      const r = await fetch('/analytics', { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      status.textContent = '';
+      renderDashboard(d);
+    } catch (e) {
+      status.textContent = 'Could not load data: ' + e.message;
+    } finally {
+      btn.disabled = false;
     }
   }
-  main();
+
+  document.getElementById('btn-refresh').addEventListener('click', loadAnalytics);
+  document.getElementById('btn-auto').addEventListener('click', e => {
+    const btn = e.currentTarget;
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = null;
+      btn.classList.remove('active');
+      btn.setAttribute('aria-pressed', 'false');
+      btn.textContent = 'Auto-refresh: Off';
+    } else {
+      autoTimer = setInterval(loadAnalytics, 30000);
+      btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
+      btn.textContent = 'Auto-refresh: 30s';
+    }
+  });
+
+  document.querySelectorAll('.segmented .btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.segmented .btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      trendMode = btn.dataset.mode;
+      renderTrend();
+    });
+  });
+
+  document.getElementById('day-filter').addEventListener('change', e => {
+    selectedDay = e.target.value;
+    renderTrend();
+  });
+
+  loadAnalytics();
 </script>
 </body>
 </html>

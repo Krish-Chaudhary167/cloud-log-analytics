@@ -55,18 +55,33 @@ def analytics():
     try:
         endpoints = sorted(fetch("requests_per_endpoint"), key=lambda e: e["count"], reverse=True)
         hourly = fetch("errors_per_hour", "hour")
+        for h in hourly:
+            if "error_rate" not in h:
+                h["error_rate"] = round(h["errors"] / h["total"] * 100, 2) if h.get("total") else 0
         daily = fetch("daily_active_users", "date")
         anomalies = sorted(fetch("anomalies"), key=lambda a: a["failed_attempts"], reverse=True)
         meta = db["meta"].find_one({"_id": "last_run"})
 
         total_requests = sum(e["count"] for e in endpoints)
         total_errors = sum(h["errors"] for h in hourly)
+        peak_err = max(hourly, key=lambda h: h["errors"], default=None)
         summary = {
             "total_requests": total_requests,
             "total_errors": total_errors,
             "error_rate": round(total_errors / total_requests * 100, 2) if total_requests else 0,
             "peak_daily_users": max((d["users"] for d in daily), default=0),
+            "avg_daily_users": round(sum(d["users"] for d in daily) / len(daily), 1) if daily else 0,
+            "min_daily_users": min((d["users"] for d in daily), default=0),
+            "avg_daily_requests": round(total_requests / len(daily)) if daily else 0,
+            "top_endpoint": endpoints[0]["endpoint"] if endpoints else None,
+            "top_endpoint_share": round(endpoints[0]["count"] / total_requests * 100, 1) if endpoints and total_requests else 0,
+            "peak_error_hour": {
+                "hour": peak_err["hour"],
+                "errors": peak_err["errors"],
+                "total": peak_err["total"],
+            } if peak_err else None,
             "suspicious_ips": len(anomalies),
+            "total_failed_logins": sum(a["failed_attempts"] for a in anomalies),
         }
         return jsonify(
             summary=summary,
