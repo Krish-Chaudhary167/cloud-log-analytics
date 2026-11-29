@@ -7,6 +7,10 @@ A cloud computing system that collects, stores, processes and analyzes applicati
 
 The live Flask + Chart.js dashboard visualizes the aggregated MongoDB metrics with interactive controls:
 
+![Dashboard overview — KPI cards, endpoint requests, and daily active users](docs/dashboard_top.png)
+
+![Dashboard details — hourly traffic and errors, error rate by hour, and security anomalies](docs/dashboard_bottom.png)
+
 - **5 KPI summary cards** with contextual details (daily request average, top endpoint share, peak error hour, error-rate health status badge, Peak/Avg/Min DAU, and total failed login attempts)
 - **Requests per endpoint** horizontal bar chart showing funnel distribution and traffic share percentages
 - **Daily active users (DAU)** bar chart with day-of-week labels, weekend/peak shading, and a 7-day average reference line
@@ -17,7 +21,6 @@ The live Flask + Chart.js dashboard visualizes the aggregated MongoDB metrics wi
 
 <!--
 Optional screenshots you can add to the docs/ folder and uncomment:
-![Dashboard](docs/dashboard.png)
 ![S3 bucket](docs/01-s3-bucket.png)
 ![Hadoop daemons (jps)](docs/02-jps-hadoop.png)
 ![MapReduce job](docs/04-mapreduce-job.png)
